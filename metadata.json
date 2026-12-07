@@ -1,0 +1,6 @@
+{
+  "name": "Veridian PMS — Hospitality Suite",
+  "description": "Multi-property hospitality management suite for real-time portfolio performance, occupancy, reservations, housekeeping, and financial analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
