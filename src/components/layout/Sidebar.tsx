@@ -68,6 +68,7 @@ export const SECTION_TITLES: Record<NavSectionId, string> = {
   staff: 'Staff & Users',
   roles: 'Roles & Permissions',
   settings: 'Settings',
+  login: 'Sign In',
 };
 
 interface SidebarProps {
@@ -82,6 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
     sidebarCollapsed,
     properties,
     syncAllProperties,
+    canAccessSection,
   } = usePms();
 
   const handleSelect = (id: NavSectionId) => {
@@ -124,7 +126,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
       {/* Navigation Groups */}
       <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1" aria-label="Primary Navigation">
-        {NAV_GROUPS.map((group, groupIdx) => (
+        {NAV_GROUPS.map((group) => group.filter((item) => canAccessSection(item.id))).filter((group) => group.length > 0).map((group, groupIdx) => (
           <React.Fragment key={groupIdx}>
             {groupIdx > 0 && (
               <div className="my-2 border-t border-[#EFF2F0] dark:border-slate-800 mx-1" />

@@ -60,6 +60,10 @@ interface NewReservationInput {
 interface PmsContextValue {
   activeSection: NavSectionId;
   setActiveSection: (section: NavSectionId) => void;
+  currentRole: RolePermissionMatrix['role'] | null;
+  signIn: (role: RolePermissionMatrix['role']) => void;
+  signOut: () => void;
+  canAccessSection: (section: NavSectionId) => boolean;
   selectedPropertyId: string;
   setSelectedPropertyId: (propertyId: string) => void;
   searchQuery: string;
@@ -130,6 +134,16 @@ interface PmsContextValue {
 
 const STORAGE_KEY = 'veridian_pms_state_v1';
 
+const sectionFromPath = (pathname: string): NavSectionId => {
+  const section = pathname.replace(/^\/+|\/+$/g, '') as NavSectionId;
+  const sections: NavSectionId[] = [
+    'dashboard', 'properties', 'rooms', 'reservations', 'guests', 'checkin',
+    'housekeeping', 'maintenance', 'invoices', 'payments', 'expenses', 'reports',
+    'staff', 'roles', 'settings', 'login',
+  ];
+  return sections.includes(section) ? section : 'dashboard';
+};
+
 const PmsContext = createContext<PmsContextValue | null>(null);
 
 export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -145,7 +159,23 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const saved = useMemo(() => loadSaved(), []);
 
-  const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
+  const [activeSection, setCurrentSection] = useState<NavSectionId>(() => {
+    const path = window.location.pathname;
+    if (path !== '/login') window.history.replaceState({}, '', '/login');
+    return 'login';
+  });
+  const [currentRole, setCurrentRole] = useState<RolePermissionMatrix['role'] | null>(null);
+  const setActiveSection = (section: NavSectionId) => {
+    if (section !== 'login' && (!currentRole || !canAccessSection(section))) return;
+    if (section === 'login') {
+      setCurrentRole(null);
+      setNewReservationOpenState(false);
+    }
+    setCurrentSection(section);
+    const path = section === 'dashboard' ? '/' : `/${section}`;
+    if (window.location.pathname !== path) window.history.pushState({}, '', path);
+  };
+
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [dateRange, setDateRange] = useState<DateRangeFilter>({
@@ -153,7 +183,7 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     endDate: '',
     presetLabel: 'Q4 2026',
   });
-  const [isNewReservationOpen, setNewReservationOpen] = useState(false);
+  const [isNewReservationOpen, setNewReservationOpenState] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [properties, setProperties] = useState<Property[]>(saved?.properties ?? INITIAL_PROPERTIES);
@@ -172,12 +202,64 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [payments, setPayments] = useState<PaymentRecord[]>(saved?.payments ?? INITIAL_PAYMENTS);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>(saved?.expenses ?? INITIAL_EXPENSES);
   const [staff, setStaff] = useState<StaffMember[]>(saved?.staff ?? INITIAL_STAFF);
-  const [roles, setRoles] = useState<RolePermissionMatrix[]>(saved?.roles ?? INITIAL_ROLES);
+  const [roles, setRoles] = useState<RolePermissionMatrix[]>(() => {
+    const savedRoles: RolePermissionMatrix[] = saved?.roles ?? [];
+    return [
+      ...savedRoles,
+      ...INITIAL_ROLES.filter((initialRole) => !savedRoles.some((role) => role.role === initialRole.role)),
+    ];
+  });
   const [notifications, setNotifications] = useState<NotificationItem[]>(
     saved?.notifications ?? INITIAL_NOTIFICATIONS
   );
   const [settings, setSettings] = useState<SuiteSettings>(saved?.settings ?? INITIAL_SETTINGS);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const currentPermissions = roles.find((role) => role.role === currentRole)?.permissions;
+  function canAccessSection(section: NavSectionId): boolean {
+    if (section === 'login') return true;
+    if (!currentRole || !currentPermissions) return false;
+    switch (section) {
+      case 'dashboard': return true;
+      case 'properties':
+      case 'rooms': return currentPermissions.manageReservations || currentPermissions.checkInOut || currentPermissions.housekeepingControl || currentPermissions.maintenanceDispatch;
+      case 'reservations':
+      case 'guests': return currentPermissions.manageReservations;
+      case 'checkin': return currentPermissions.checkInOut;
+      case 'housekeeping': return currentPermissions.housekeepingControl;
+      case 'maintenance': return currentPermissions.maintenanceDispatch;
+      case 'invoices':
+      case 'payments': return currentPermissions.viewFinancials;
+      case 'expenses': return currentPermissions.viewFinancials && currentRole !== 'Cashier';
+      case 'reports': return currentPermissions.exportReports;
+      case 'staff':
+      case 'roles':
+      case 'settings': return currentPermissions.manageStaffRoles;
+    }
+  }
+  const setNewReservationOpen = (open: boolean) => {
+    if (!open || currentPermissions?.manageReservations) setNewReservationOpenState(open);
+  };
+  const signIn = (role: RolePermissionMatrix['role']) => {
+    setCurrentRole(role);
+    setCurrentSection('dashboard');
+    if (window.location.pathname !== '/') window.history.pushState({}, '', '/');
+  };
+  const signOut = () => setActiveSection('login');
+  useEffect(() => {
+    const handlePopState = () => {
+      const requested = sectionFromPath(window.location.pathname);
+      if (requested !== 'login' && !canAccessSection(requested)) {
+        setCurrentRole(null);
+        setCurrentSection('login');
+        window.history.replaceState({}, '', '/login');
+        return;
+      }
+      if (requested === 'login') setCurrentRole(null);
+      setCurrentSection(requested);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [currentRole, roles]);
 
   useEffect(() => {
     try {
@@ -702,6 +784,10 @@ export const PmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         activeSection,
         setActiveSection,
+        currentRole,
+        signIn,
+        signOut,
+        canAccessSection,
         selectedPropertyId,
         setSelectedPropertyId,
         searchQuery,

@@ -41,6 +41,8 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
     settings,
     updateSettings,
     resetDemoData,
+    currentRole,
+    canAccessSection,
   } = usePms();
 
   const [notifOpen, setNotifOpen] = useState(false);
@@ -303,14 +305,14 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
             className="flex items-center gap-2.5 pl-1 pr-1.5 py-1 rounded-lg hover:bg-[#F5F7F6] dark:hover:bg-slate-800 transition-colors"
           >
             <div className="w-8 h-8 rounded-full bg-[#184232] text-white text-xs font-semibold flex items-center justify-center shrink-0">
-              EK
+              {currentRole?.slice(0, 2).toUpperCase() ?? 'U'}
             </div>
             <div className="hidden sm:block text-left">
               <div className="text-[12.5px] font-semibold text-[#111827] dark:text-white leading-tight whitespace-nowrap">
-                Evelyn Kamau
+                Demo {currentRole}
               </div>
               <div className="text-[11px] text-[#6B7280] dark:text-slate-400 leading-tight whitespace-nowrap">
-                Owner
+                {currentRole ?? 'User'}
               </div>
             </div>
           </button>
@@ -319,10 +321,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
             <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-700 rounded-xl shadow-lg py-1.5 z-50">
               <div className="px-3.5 py-2 border-b border-[#EFF2F0] dark:border-slate-800">
                 <div className="text-xs font-semibold text-[#111827] dark:text-white">
-                  Evelyn Kamau
+                  Demo {currentRole}
                 </div>
                 <div className="text-[11px] text-[#6B7280] dark:text-slate-400">
-                  evelyn@veridianpms.com
+                  {currentRole ? `${currentRole.toLowerCase().replaceAll(' ', '.')}@demo.com` : 'Signed out'}
                 </div>
               </div>
               <button
@@ -340,7 +342,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
                 )}
                 Switch to {settings.theme === 'light' ? 'Dark' : 'Light'} Mode
               </button>
-              <button
+              {canAccessSection('settings') && <button
                 type="button"
                 onClick={() => {
                   setActiveSection('settings');
@@ -349,8 +351,8 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
                 className="w-full px-3.5 py-2 text-left text-xs text-[#374151] dark:text-slate-300 hover:bg-[#F5F7F6] dark:hover:bg-slate-800"
               >
                 Suite Settings
-              </button>
-              <button
+              </button>}
+              {currentRole === 'Owner' && <button
                 type="button"
                 onClick={() => {
                   resetDemoData();
@@ -360,7 +362,73 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Restore Baseline Portfolio
+              </button>}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSection('login');
+                  setAccountOpen(false);
+                }}
+                className="w-full px-3.5 py-2 text-left text-xs text-[#374151] dark:text-slate-300 hover:bg-[#F5F7F6] dark:hover:bg-slate-800"
+              >
+                Log Out
               </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile Search */}
+      <div className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4 md:hidden">
+        <div ref={searchRef} className="relative w-full max-w-md">
+          <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onFocus={() => setSearchFocused(true)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setSearchFocused(true);
+            }}
+            placeholder="Search guests, rooms, refs..."
+            className="w-full h-9 pl-8 pr-7 text-[12.5px] bg-[#F8F9F8] dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700 rounded-lg text-[#111827] dark:text-white placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-[#184232] transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#111827]"
+              aria-label="Clear search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {searchFocused && searchQuery.trim().length > 0 && (
+            <div className="absolute right-0 mt-1.5 w-full bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-700 rounded-xl shadow-lg py-1.5 z-50">
+              {searchResults.length === 0 ? (
+                <div className="px-3.5 py-3 text-xs text-[#6B7280] dark:text-slate-400">
+                  No matches for &ldquo;{searchQuery}&rdquo;
+                </div>
+              ) : (
+                searchResults.map((res, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setActiveSection(res.section);
+                      setSearchFocused(false);
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-[#F5F7F6] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                  >
+                    <span className="text-xs font-medium text-[#111827] dark:text-white truncate">
+                      {res.label}
+                    </span>
+                    <span className="text-[11px] text-[#6B7280] dark:text-slate-400 shrink-0">
+                      {res.sub}
+                    </span>
+                  </button>
+                ))
+              )}
             </div>
           )}
         </div>

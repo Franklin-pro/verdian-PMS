@@ -13,7 +13,8 @@ export type NavSectionId =
   | 'reports'
   | 'staff'
   | 'roles'
-  | 'settings';
+  | 'settings'
+  | 'login';
 
 export type RoomStatus = 'available' | 'occupied' | 'cleaning' | 'maintenance';
 export type RateFrequency = 'daily' | 'monthly' | '3-months' | '6-months' | 'yearly';
@@ -168,7 +169,7 @@ export interface StaffMember {
   id: string;
   name: string;
   initials: string;
-  role: 'Owner' | 'General Manager' | 'Front Desk' | 'Housekeeping Lead' | 'Chief Engineer' | 'Financial Controller';
+  role: 'Owner' | 'General Manager' | 'Front Desk' | 'Housekeeping Lead' | 'Chief Engineer' | 'Financial Controller' | 'Cashier';
   propertyId: string | 'all';
   email: string;
   shift: string;

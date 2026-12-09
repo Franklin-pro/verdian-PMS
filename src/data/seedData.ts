@@ -866,6 +866,19 @@ export const INITIAL_ROLES: RolePermissionMatrix[] = [
       exportReports: true,
     },
   },
+  {
+    role: 'Cashier',
+    description: 'Payment collection and invoice access for front-of-house cash handling.',
+    permissions: {
+      viewFinancials: true,
+      manageReservations: false,
+      checkInOut: false,
+      housekeepingControl: false,
+      maintenanceDispatch: false,
+      manageStaffRoles: false,
+      exportReports: false,
+    },
+  },
 ];
 
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [

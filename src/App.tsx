@@ -25,12 +25,32 @@ import {
   SettingsView,
   StaffView,
 } from './components/screens/AdminAndSettingsViews';
-
+import { LoginView } from './components/screens/LoginView';
 const WorkspaceContent: React.FC = () => {
-  const { activeSection, toastMessage } = usePms();
+  const { activeSection, toastMessage, setActiveSection, signIn, canAccessSection } = usePms();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  if (activeSection === 'login') {
+    return (
+      <LoginView
+        onLogin={async ({ username, password }) => {
+          const accounts: Record<string, { password: string; role: 'Owner' | 'General Manager' | 'Cashier' }> = {
+            'owner@demo.com': { password: 'owner123', role: 'Owner' },
+            'manager@demo.com': { password: 'manager123', role: 'General Manager' },
+            'cashier@demo.com': { password: 'cashier123', role: 'Cashier' },
+          };
+          const account = accounts[username.toLowerCase()];
+          if (!account || account.password !== password) {
+            throw new Error('Invalid demo username or password. Choose a demo role or check your credentials.');
+          }
+          signIn(account.role);
+        }}
+      />
+    );
+  }
+
   const renderScreen = () => {
+    if (!canAccessSection(activeSection)) return <DashboardView />;
     switch (activeSection) {
       case 'dashboard':
         return <DashboardView />;
@@ -63,12 +83,13 @@ const WorkspaceContent: React.FC = () => {
       case 'settings':
         return <SettingsView />;
       default:
-        return <DashboardView />;
+        return <LoginView onLogin={async () => setActiveSection('dashboard')} />;
     }
   };
 
   return (
     <div className="min-h-screen flex bg-[#F6F7F6] dark:bg-slate-950 text-[#111827] dark:text-slate-100">
+
       <Sidebar mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -79,7 +100,7 @@ const WorkspaceContent: React.FC = () => {
         </main>
       </div>
 
-      <NewReservationModal />
+      {canAccessSection('reservations') && <NewReservationModal />}
 
       {toastMessage && (
         <div
